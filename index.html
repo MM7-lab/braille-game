@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>點字體驗與同理心遊戲</title>
+    <!-- 內嵌 SVG Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧑‍🦯</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #F4F1EA; /* 參考簡報背景色 */
+            font-family: 'Helvetica Neue', Arial, 'Microsoft JhengHei', sans-serif;
+            touch-action: none; /* 防止觸控螢幕滑動干擾摸索 */
+        }
+        
+        /* 點字卡片樣式 */
+        .braille-card {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            position: relative;
+            user-select: none;
+        }
+
+        /* 點字網格系統 (3行 x 2列) */
+        .braille-cell {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 12px;
+            width: 60px;
+            height: 100px;
+        }
+
+        /* 個別點的樣式 */
+        .dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: #e5e7eb; /* 預設淡灰色 */
+            transition: all 0.2s ease;
+        }
+
+        /* 學習模式下的實心點 */
+        .dot.active-learn {
+            background-color: #1f2937;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* 體驗模式下的隱藏點（需摸索） */
+        .dot.hidden-touch {
+            background-color: transparent;
+            border: 1px solid #f3f4f6; /* 幾乎看不見 */
+        }
+
+        /* 摸索時的視覺回饋 */
+        .dot.touched {
+            background-color: #3b82f6;
+            transform: scale(1.2);
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+
+        /* 定位點特殊樣式 */
+        .orientation-dot {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background-color: transparent;
+            border: 1px solid #e5e7eb;
+        }
+        .orientation-dot.touched {
+            background-color: #ef4444;
+            transform: scale(1.2);
+        }
+        .orientation-dot.active-learn {
+            background-color: #ef4444;
+        }
+
+        /* 動畫 */
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* 隱藏區塊 */
+        .hidden-screen { display: none !important; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- 標題與音效啟動區 (Screen 0) -->
+    <div id="screen-intro" class="w-full max-w-2xl bg-white p-8 rounded-2xl shadow-lg text-center fade-in">
+        <div class="mb-6 flex justify-center">
+            <span class="text-6xl">🧑‍🦯</span>
+        </div>
+        <h1 class="text-3xl font-bold text-gray-800 mb-4">體驗活動 – 學習和摸索點字</h1>
+        <p class="text-gray-600 mb-6 text-lg leading-relaxed">
+            這是一個同理心體驗活動。請選擇您想挑戰的難度等級：
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 text-left">
+            <button onclick="initGame(1)" class="p-4 border-2 border-blue-200 hover:border-blue-500 rounded-xl transition-colors bg-blue-50">
+                <h3 class="font-bold text-xl text-blue-800 mb-1">Level 1</h3>
+                <p class="text-sm text-gray-600">學習 0-5，摸索猜出 1 個數字</p>
+            </button>
+            <button onclick="initGame(2)" class="p-4 border-2 border-green-200 hover:border-green-500 rounded-xl transition-colors bg-green-50">
+                <h3 class="font-bold text-xl text-green-800 mb-1">Level 2</h3>
+                <p class="text-sm text-gray-600">學習 0-9，摸索猜出 1 個數字</p>
+            </button>
+            <button onclick="initGame(3)" class="p-4 border-2 border-purple-200 hover:border-purple-500 rounded-xl transition-colors bg-purple-50">
+                <h3 class="font-bold text-xl text-purple-800 mb-1">Level 3</h3>
+                <p class="text-sm text-gray-600">學習 0-5，摸索 1~3 位數 (1-999)</p>
+            </button>
+            <button onclick="initGame(4)" class="p-4 border-2 border-red-200 hover:border-red-500 rounded-xl transition-colors bg-red-50">
+                <h3 class="font-bold text-xl text-red-800 mb-1">Level 4</h3>
+                <p class="text-sm text-gray-600">學習 0-9，摸索 1~3 位數 (1-999)</p>
+            </button>
+        </div>
+        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-8 text-left">
+            <p class="text-sm text-yellow-700 font-bold">提示：</p>
+            <p class="text-sm text-yellow-700">遊戲將使用音效來模擬觸覺回饋。請確保您的設備已開啟聲音。</p>
+        </div>
+    </div>
+
+    <!-- 學習階段 (Screen 1) -->
+    <div id="screen-learn" class="w-full max-w-2xl bg-white p-6 md:p-8 rounded-2xl shadow-lg text-center hidden-screen fade-in">
+        <h2 class="text-2xl font-bold text-gray-800 mb-2">第 1 階段：學習點字</h2>
+        <p class="text-red-500 font-bold mb-6">剩餘記憶時間：<span id="learn-timer" class="text-2xl">60</span> 秒</p>
+        
+        <div class="mb-6 text-left bg-gray-50 p-4 rounded-lg">
+            <p class="text-gray-700">1. 所有數字前都會加上<strong>「數字符號 (⠼)」</strong>以作識別。</p>
+            <p class="text-gray-700" id="learn-instruction">2. 請記住以下點字排列：</p>
+        </div>
+
+        <!-- 點字對照表 -->
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-6 mb-8" id="braille-dictionary">
+            <!-- 由 JS 動態生成 -->
+        </div>
+
+        <button onclick="startTestPhase()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-full text-lg transition-colors">
+            我已經記住了，進入摸索階段
+        </button>
+    </div>
+
+    <!-- 摸索體驗階段 (Screen 2) -->
+    <div id="screen-test" class="w-full max-w-2xl bg-gray-900 p-6 md:p-8 rounded-2xl shadow-xl text-center hidden-screen fade-in">
+        <h2 class="text-2xl font-bold text-white mb-2">第 2 階段：閉眼摸索</h2>
+        <p class="text-gray-300 mb-4">畫面已變暗模擬閉眼。請用滑鼠(或手指)在白色卡片區域內滑動摸索。</p>
+        <p class="text-yellow-400 font-bold mb-6">剩餘摸索時間：<span id="test-timer" class="text-2xl">60</span> 秒</p>
+
+        <!-- 摸索卡片區 -->
+        <div class="flex justify-center mb-8 overflow-x-auto pb-4">
+            <div id="touch-card" class="braille-card w-auto px-10 h-48 flex items-center justify-center gap-6 border-4 border-gray-700 relative flex-nowrap shrink-0">
+                <!-- 左上角定位點與點字將由 JS 動態生成 -->
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <p class="text-white mb-3">你摸出這是甚麼數字嗎？</p>
+            <div id="answer-buttons">
+                <!-- 按鈕或數字鍵盤由 JS 動態生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 反思與結果階段 (Screen 3) -->
+    <div id="screen-reflect" class="w-full max-w-3xl bg-white p-6 md:p-8 rounded-2xl shadow-lg hidden-screen fade-in">
+        <div id="result-message" class="text-center mb-8 pb-6 border-b border-gray-200">
+            <!-- 結果由 JS 注入 -->
+        </div>
+
+        <h2 class="text-3xl font-bold text-center text-gray-800 mb-8">活動中的觀察與反思</h2>
+        
+        <div class="flex flex-col md:flex-row justify-center items-center gap-6 mb-10">
+            <!-- 氣泡 1 -->
+            <div class="bg-orange-50 p-6 rounded-3xl rounded-br-none shadow-sm flex-1 relative border border-orange-100">
+                <p class="text-gray-800 font-medium text-lg leading-relaxed">在進行剛才的蒙眼摸索活動中，你有遇到困難嗎？（例如：找不到點的位置、忘記點字的排列）</p>
+            </div>
+            
+            <!-- 中間插圖模擬 -->
+            <div class="text-7xl z-10 mx-4">
+                🤷‍♀️
+            </div>
+
+            <!-- 氣泡 2 -->
+            <div class="bg-blue-50 p-6 rounded-3xl rounded-bl-none shadow-sm flex-1 relative border border-blue-100">
+                <p class="text-gray-800 font-medium text-lg leading-relaxed">視障人士在生活中面對甚麼困難？<br>我們剛才的挫折，反映了他們在日常生活中可能有甚麼需要？</p>
+            </div>
+        </div>
+
+        <div class="text-center">
+            <button onclick="resetGame()" class="bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-8 rounded-full text-lg transition-colors shadow-md">
+                返回難度選擇
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 音效 Context (需在使用者互動後初始化)
+        let audioCtx;
+        
+        // 點字定義
+        // 陣列數字代表點的位置：
+        // 1 4
+        // 2 5
+        // 3 6
+        const brailleData = {
+            sign: [3, 4, 5, 6], // 左側數字符號 
+            0: [2, 4, 5],       // 回復標準上位點字：中左、右上、中右
+            1: [1],             // 依據新圖修正：左上 (點 1)
+            2: [1, 2],          // 回復標準上位點字：左上、中左
+            3: [1, 4],          // 回復標準上位點字：左上、右上
+            4: [1, 4, 5],       // 回復標準上位點字：左上、右上、中右
+            5: [1, 5],          // 回復標準上位點字：左上、中右
+            6: [1, 2, 4],       // 依據新圖新增：左上、中左、右上
+            7: [1, 2, 4, 5],    // 依據新圖新增：左上、中左、右上、中右
+            8: [1, 2, 5],       // 依據新圖新增：左上、中左、中右
+            9: [2, 4]           // 依據新圖新增：中左、右上
+        };
+
+        let currentLevel = 1;
+        let currentTargetNumber = "";
+        let currentUserInput = "";
+        let learnTimerInterval;
+        let testTimerInterval;
+        let lastTouchedElement = null;
+
+        // 初始化遊戲與音效
+        function initGame(level) {
+            currentLevel = level;
+            
+            // 初始化 Web Audio API
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            // 更新學習說明
+            const maxDigit = (level === 1 || level === 3) ? 5 : 9;
+            const learnInstruction = document.getElementById('learn-instruction');
+            if(learnInstruction) {
+                learnInstruction.innerHTML = `2. 請記住以下 <strong>0 至 ${maxDigit}</strong> 的點字排列：`;
+            }
+
+            switchScreen('screen-intro', 'screen-learn');
+            buildLearnDictionary();
+            startTimer('learn-timer', 60, startTestPhase);
+        }
+
+        // 播放模擬觸摸音效
+        function playTouchSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            if (type === 'orientation') {
+                osc.frequency.value = 800; // 定位點聲音較高
+                osc.type = 'triangle';
+            } else {
+                osc.frequency.value = 300; // 點字聲音較低沉
+                osc.type = 'sine';
+            }
+            
+            // 將音量從原本的 0.3 調大至 1.0 (最大音量)
+            gain.gain.setValueAtTime(1.0, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+
+            // 若設備支援震動
+            if (navigator.vibrate) {
+                navigator.vibrate(type === 'orientation' ? 30 : 50);
+            }
+        }
+
+        // 建立學習階段的對照表
+        function buildLearnDictionary() {
+            const container = document.getElementById('braille-dictionary');
+            container.innerHTML = ''; // 清空
+
+            const maxDigit = (currentLevel === 1 || currentLevel === 3) ? 5 : 9;
+
+            for (let i = 0; i <= maxDigit; i++) {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'flex flex-col items-center p-3 bg-white border border-gray-200 rounded-lg shadow-sm';
+                
+                const title = document.createElement('div');
+                title.className = 'text-xl font-bold mb-3';
+                title.innerText = `數字 ${i}`;
+                
+                const brailleDisplay = document.createElement('div');
+                brailleDisplay.className = 'flex gap-2';
+
+                // 加入數字符號
+                brailleDisplay.appendChild(createCell(brailleData.sign, true));
+                // 加入數字本身
+                brailleDisplay.appendChild(createCell(brailleData[i], true));
+
+                itemDiv.appendChild(title);
+                itemDiv.appendChild(brailleDisplay);
+                container.appendChild(itemDiv);
+            }
+        }
+
+        // 建立單一點字方塊 (3x2 grid)
+        function createCell(activeDots, isLearnMode) {
+            const cell = document.createElement('div');
+            cell.className = 'braille-cell';
+            
+            // 修正：CSS Grid 預設是由左至右排列，
+            // 因此寫入 DOM 的順序必須對應點字：左上(1), 右上(4), 左中(2), 右中(5), 左下(3), 右下(6)
+            const dotOrder = [1, 4, 2, 5, 3, 6];
+            
+            for (let i = 0; i < 6; i++) {
+                const dotPos = dotOrder[i];
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                const isActive = activeDots.includes(dotPos);
+                
+                if (isLearnMode) {
+                    if (isActive) dot.classList.add('active-learn');
+                } else {
+                    // 根據使用者要求，在摸索階段也將有效點字視覺化顯示
+                    if (isActive) {
+                        dot.classList.add('active-learn');
+                        dot.dataset.active = "true"; // 標記為實際存在的點，維持摸索判定
+                        dot.dataset.type = "dot";
+                    } else {
+                        dot.classList.add('hidden-touch'); // 無效的點保持隱藏
+                    }
+                }
+                cell.appendChild(dot);
+            }
+            return cell;
+        }
+
+        // 進入體驗階段
+        function startTestPhase() {
+            clearInterval(learnTimerInterval);
+            switchScreen('screen-learn', 'screen-test');
+            currentUserInput = "";
+            
+            if (currentLevel === 1) {
+                currentTargetNumber = Math.floor(Math.random() * 6).toString();
+            } else if (currentLevel === 2) {
+                currentTargetNumber = Math.floor(Math.random() * 10).toString();
+            } else if (currentLevel === 3) {
+                // Level 3: 1-999 (僅包含數字 0-5)
+                let len = Math.floor(Math.random() * 3) + 1;
+                let numStr = "";
+                for(let i=0; i<len; i++) {
+                    let min = (i===0) ? 1 : 0; // 首位數避開 0
+                    let max = 5;
+                    numStr += Math.floor(Math.random() * (max - min + 1) + min).toString();
+                }
+                currentTargetNumber = numStr;
+            } else if (currentLevel === 4) {
+                // Level 4: 1-999 (包含數字 0-9)
+                currentTargetNumber = (Math.floor(Math.random() * 999) + 1).toString();
+            }
+            
+            buildTestCard(currentTargetNumber);
+            buildAnswerButtons();
+            setupTouchEvents();
+            
+            startTimer('test-timer', 60, () => finishTest(null)); // 時間到視為未作答
+        }
+
+        // 建立體驗卡片
+        function buildTestCard(targetStr) {
+            const card = document.getElementById('touch-card');
+            card.innerHTML = '';
+            
+            // 加入定位點
+            const orientationDot = document.createElement('div');
+            // 根據使用者要求，將定位點也視覺化顯示 (替換 hidden-touch 為 active-learn)
+            orientationDot.className = 'orientation-dot active-learn';
+            orientationDot.dataset.type = 'orientation';
+            orientationDot.dataset.active = 'true';
+            card.appendChild(orientationDot);
+            
+            // 建立隱藏的數字符號
+            const signDots = createCell(brailleData.sign, false);
+            card.appendChild(signDots);
+
+            // 根據字串長度建立每一位數字的點字
+            for (let i = 0; i < targetStr.length; i++) {
+                const digit = parseInt(targetStr[i]);
+                const digitDots = createCell(brailleData[digit], false);
+                card.appendChild(digitDots);
+            }
+        }
+
+        // 建立回答按鈕
+        function buildAnswerButtons() {
+            const container = document.getElementById('answer-buttons');
+            container.innerHTML = '';
+            
+            if (currentLevel === 1 || currentLevel === 2) {
+                // 單選按鈕 (Level 1 & 2)
+                container.className = "flex justify-center gap-2 flex-wrap";
+                const maxDigit = currentLevel === 1 ? 5 : 9;
+                for (let i = 0; i <= maxDigit; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = 'bg-gray-700 hover:bg-gray-600 text-white font-bold w-14 h-14 rounded-lg text-2xl transition-colors';
+                    btn.innerText = i;
+                    btn.onclick = () => finishTest(i.toString());
+                    container.appendChild(btn);
+                }
+            } else {
+                // 輸入鍵盤 (Level 3 & 4)
+                container.className = "flex flex-col items-center gap-4";
+                
+                // 顯示輸入框
+                const displayArea = document.createElement('div');
+                displayArea.className = "w-full max-w-[280px] h-14 bg-gray-800 border-2 border-gray-600 rounded-lg text-3xl font-bold text-white flex items-center justify-end px-4 mb-2 tracking-widest";
+                displayArea.id = "user-input-display";
+                displayArea.innerText = " ";
+                container.appendChild(displayArea);
+
+                // 數字鍵盤區塊
+                const numpad = document.createElement('div');
+                numpad.className = "grid grid-cols-3 gap-2";
+                
+                const maxDigit = currentLevel === 3 ? 5 : 9;
+                const updateDisplay = () => { document.getElementById('user-input-display').innerText = currentUserInput || " "; };
+
+                for (let i = 0; i <= maxDigit; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = 'bg-gray-700 hover:bg-gray-600 text-white font-bold w-16 h-14 rounded-lg text-2xl transition-colors';
+                    btn.innerText = i;
+                    btn.onclick = () => {
+                        if (currentUserInput.length < 3) {
+                            currentUserInput += i.toString();
+                            updateDisplay();
+                        }
+                    };
+                    numpad.appendChild(btn);
+                }
+                
+                // 刪除按鈕
+                const delBtn = document.createElement('button');
+                delBtn.className = 'bg-red-700 hover:bg-red-600 text-white font-bold h-14 rounded-lg text-lg transition-colors px-2';
+                delBtn.innerText = "刪除";
+                delBtn.onclick = () => {
+                    currentUserInput = currentUserInput.slice(0, -1);
+                    updateDisplay();
+                };
+                numpad.appendChild(delBtn);
+
+                // 確認按鈕
+                const submitBtn = document.createElement('button');
+                submitBtn.className = 'bg-green-600 hover:bg-green-500 text-white font-bold h-14 rounded-lg text-lg transition-colors px-2 col-span-3 mt-2';
+                submitBtn.innerText = "確認送出";
+                submitBtn.onclick = () => finishTest(currentUserInput);
+                numpad.appendChild(submitBtn);
+
+                container.appendChild(numpad);
+            }
+        }
+
+        // 設置觸摸與滑鼠摸索事件
+        function setupTouchEvents() {
+            const card = document.getElementById('touch-card');
+            
+            const handleInteract = (e) => {
+                e.preventDefault();
+                let clientX, clientY;
+                
+                if (e.type.includes('touch')) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                // 取得當前座標下的元素
+                const element = document.elementFromPoint(clientX, clientY);
+                
+                if (element && element.dataset.active === "true" && element !== lastTouchedElement) {
+                    lastTouchedElement = element;
+                    // 給予視覺與聽覺回饋
+                    element.classList.add('touched');
+                    playTouchSound(element.dataset.type === 'orientation' ? 'orientation' : 'dot');
+                    
+                    // 短暫時間後恢復隱藏
+                    setTimeout(() => {
+                        element.classList.remove('touched');
+                    }, 400);
+                } else if (element && element.dataset.active !== "true") {
+                    lastTouchedElement = null; // 離開有效點
+                }
+            };
+
+            card.addEventListener('mousemove', handleInteract);
+            card.addEventListener('touchmove', handleInteract, {passive: false});
+        }
+
+        // 完成測試
+        function finishTest(userAnswer) {
+            clearInterval(testTimerInterval);
+            switchScreen('screen-test', 'screen-reflect');
+            
+            const resultBox = document.getElementById('result-message');
+            const isCorrect = userAnswer === currentTargetNumber;
+            
+            if (userAnswer === null || userAnswer === "") {
+                resultBox.innerHTML = `
+                    <div class="text-5xl mb-4">⏰</div>
+                    <h3 class="text-2xl font-bold text-red-600 mb-2">時間到！或未輸入</h3>
+                    <p class="text-gray-600 text-lg">正確答案是 <span class="font-bold text-2xl text-gray-800">${currentTargetNumber}</span>。</p>
+                `;
+            } else if (isCorrect) {
+                resultBox.innerHTML = `
+                    <div class="text-5xl mb-4">🎉</div>
+                    <h3 class="text-2xl font-bold text-green-600 mb-2">完全正確！</h3>
+                    <p class="text-gray-600 text-lg">你在失去視覺的情況下，成功靠摸索解讀了點字！</p>
+                `;
+            } else {
+                resultBox.innerHTML = `
+                    <div class="text-5xl mb-4">💪</div>
+                    <h3 class="text-2xl font-bold text-orange-600 mb-2">挑戰失敗，但沒關係！</h3>
+                    <p class="text-gray-600 text-lg">你猜的是 ${userAnswer}，但正確答案是 <span class="font-bold text-2xl text-gray-800">${currentTargetNumber}</span>。</p>
+                    <p class="text-sm text-gray-500 mt-2">這正反映了點字摸索的困難度。</p>
+                `;
+            }
+        }
+
+        // 重置遊戲
+        function resetGame() {
+            switchScreen('screen-reflect', 'screen-intro');
+        }
+
+        // 工具：切換畫面
+        function switchScreen(hideId, showId) {
+            document.getElementById(hideId).classList.add('hidden-screen');
+            const showEl = document.getElementById(showId);
+            showEl.classList.remove('hidden-screen');
+            // 重新觸發動畫
+            showEl.classList.remove('fade-in');
+            void showEl.offsetWidth; 
+            showEl.classList.add('fade-in');
+        }
+
+        // 工具：計時器
+        function startTimer(elementId, seconds, callback) {
+            const el = document.getElementById(elementId);
+            let timeLeft = seconds;
+            el.innerText = timeLeft;
+            
+            const interval = setInterval(() => {
+                timeLeft--;
+                el.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(interval);
+                    callback();
+                }
+            }, 1000);
+
+            if (elementId === 'learn-timer') learnTimerInterval = interval;
+            if (elementId === 'test-timer') testTimerInterval = interval;
+        }
+
+    </script>
+</body>
+</html>
