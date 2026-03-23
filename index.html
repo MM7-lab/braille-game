@@ -11,7 +11,7 @@
         body {
             background-color: #F4F1EA; /* 參考簡報背景色 */
             font-family: 'Helvetica Neue', Arial, 'Microsoft JhengHei', sans-serif;
-            touch-action: none; /* 防止觸控螢幕滑動干擾摸索 */
+            /* 已移除全域的 touch-action: none; 讓手機可以正常上下滑動頁面 */
         }
         
         /* 點字卡片樣式 */
@@ -21,6 +21,7 @@
             box-shadow: 0 10px 25px rgba(0,0,0,0.1);
             position: relative;
             user-select: none;
+            touch-action: none; /* 將禁止頁面滑動的限制，精準套用在點字卡片上，確保摸索體驗順暢 */
         }
 
         /* 點字網格系統 (3行 x 2列) */
@@ -469,6 +470,7 @@
             const card = document.getElementById('touch-card');
             
             const handleInteract = (e) => {
+                // 只在卡片區域內防止預設滑動行為，確保觸控時不會捲動頁面
                 e.preventDefault();
                 let clientX, clientY;
                 
